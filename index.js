@@ -1,3 +1,6 @@
+// CRYPTO FIX - මේක නැත්නම් Baileys වැඩ කරන්නේ නෑ
+global.crypto = require('node:crypto').webcrypto;
+
 const { default: makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion, DisconnectReason, downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const fs = require('fs');
@@ -19,8 +22,6 @@ async function initAuth() {
     const authDir = path.join(__dirname, 'auth');
     if (!fs.existsSync(authDir)) fs.mkdirSync(authDir, { recursive: true });
     const credsPath = path.join(authDir, 'creds.json');
-
-    // creds.json දැනටමත් තියෙනවනම් ආයේ overwrite කරන්නේ නෑ - loop එක නවතිනවා
     if (SESSION_ID && !fs.existsSync(credsPath)) {
         try {
             let b64 = SESSION_ID.includes('~') ? SESSION_ID.split('~')[1] : SESSION_ID;
