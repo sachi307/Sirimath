@@ -9,6 +9,7 @@ const { default: makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion,
 const pino = require('pino');
 const fs = require('fs');
 const path = require('path');
+const qrcode = require('qrcode-terminal');
 
 // ===== SIRIMATH CONFIG =====
 const OWNER_NUMBER = '94778936490';
@@ -59,17 +60,12 @@ async function startBot() {
     });
     sock.ev.on('creds.update', saveCreds);
 
-    // FIX: SESSION_ID තියෙනකොට Pair Code එක එන්නේ නෑ!
-    if (!sock.authState.creds.registered && !SESSION_ID) {
-        setTimeout(async () => {
-            try {
-                const code = await sock.requestPairingCode(OWNER_NUMBER);
-                console.log('🔑 PAIR CODE: ' + code);
-            } catch(e) { console.log('Pair Code Error:', e.message); }
-        }, 3000);
-    }
-
     sock.ev.on('connection.update', (u) => {
+        // QR CODE - Railway Logs වල පෙන්නයි
+        if (u.qr) {
+            console.log('📷 QR CODE - Scan karanna! WhatsApp -> Linked Devices -> Link a Device');
+            qrcode.generate(u.qr, { small: true });
+        }
         console.log('Connection:', u.connection, u.lastDisconnect?.error?.message || '');
         if (u.connection === 'open') {
             isStarting = false;
@@ -83,7 +79,7 @@ async function startBot() {
                 console.log('Reconnecting in 5 sec...');
                 setTimeout(() => startBot(), 5000);
             } else {
-                console.log('Logged out - අලුත් SESSION_ID එකක් ගන්න');
+                console.log('Logged out - QR eka aye scan karanna');
             }
         }
     });
@@ -178,22 +174,4 @@ async function startBot() {
                 const q = m.message.extendedTextMessage?.contextInfo?.quotedMessage;
                 if (!q) return reply('Photo/Video ekakata reply karala *.sv* gahapan!');
                 const innerType = Object.keys(q)[0];
-                const { buf } = await getMedia(q);
-                if (innerType.includes('image')) await sock.sendMessage(from, { image: buf, caption: '📸 Saved by SIRIMATH' });
-                else if (innerType.includes('video')) await sock.sendMessage(from, { video: buf, caption: '🎥 Saved by SIRIMATH' });
-                else await reply('Photo/Video ekak nemei!');
-            }
-            if (cmd === 'apply') {
-                if (!isOwner) return reply('Owner ta witharai!');
-                const q = m.message.extendedTextMessage?.contextInfo?.quotedMessage;
-                const imgMsg = q?.imageMessage || m.message.imageMessage;
-                if (!imgMsg) return reply('Photo ekakata reply karala *.apply* gahapan!');
-                const { buf } = await getMedia({ imageMessage: imgMsg });
-                await sock.updateProfilePicture(sock.user.id, buf);
-                await reply('✅ Bot image eka wenas una! 📸');
-            }
-            } catch(e) { console.log('Msg Error:', e.message); }
-        }
-    });
-}
-startBot();
+                const { buf } = await getMedia(q
