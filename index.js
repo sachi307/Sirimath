@@ -13,15 +13,19 @@ let antiEdit = true;
 const SESSION_ID = process.env.SESSION_ID || '';
 
 let msgStore = {};
+let isStarting = false;
 
 async function initAuth() {
     const authDir = path.join(__dirname, 'auth');
     if (!fs.existsSync(authDir)) fs.mkdirSync(authDir, { recursive: true });
-    if (SESSION_ID) {
+    const credsPath = path.join(authDir, 'creds.json');
+
+    // creds.json දැනටමත් තියෙනවනම් ආයේ overwrite කරන්නේ නෑ - loop එක නවතිනවා
+    if (SESSION_ID && !fs.existsSync(credsPath)) {
         try {
             let b64 = SESSION_ID.includes('~') ? SESSION_ID.split('~')[1] : SESSION_ID;
             const decoded = Buffer.from(b64, 'base64').toString('utf-8');
-            if (decoded.startsWith('{')) fs.writeFileSync(path.join(authDir, 'creds.json'), decoded);
+            if (decoded.startsWith('{')) fs.writeFileSync(credsPath, decoded);
             console.log('✅ Silva SESSION_ID loaded!');
         } catch(e) { console.log('Session error:', e.message); }
     }
@@ -37,16 +41,29 @@ async function getMedia(msg) {
 }
 
 async function startBot() {
+    if (isStarting) return;
+    isStarting = true;
     const { state, saveCreds } = await initAuth();
     const { version } = await fetchLatestBaileysVersion();
     const sock = makeWASocket({ version, auth: state, logger: pino({level:'silent'}), browser: ['SIRIMATH', 'Chrome', '1.0'], markOnlineOnConnect: false });
     sock.ev.on('creds.update', saveCreds);
 
     sock.ev.on('connection.update', (u) => {
-        if (u.connection === 'open') console.log('✅ SIRIMATH Connected! Mode:', MODE);
+        console.log('Connection:', u.connection, u.lastDisconnect?.error?.message || '');
+        if (u.connection === 'open') {
+            isStarting = false;
+            console.log('✅ SIRIMATH Connected! Mode:', MODE);
+        }
         if (u.connection === 'close') {
+            isStarting = false;
             const r = u.lastDisconnect?.error?.output?.statusCode;
-            if (r !== DisconnectReason.loggedOut) startBot();
+            console.log('Close reason code:', r);
+            if (r !== DisconnectReason.loggedOut) {
+                console.log('Reconnecting in 5 sec...');
+                setTimeout(() => startBot(), 5000);
+            } else {
+                console.log('Logged out - අලුත් SESSION_ID එකක් ගන්න');
+            }
         }
     });
 
@@ -59,10 +76,8 @@ async function startBot() {
             const isOwner = senderNum === OWNER_NUMBER;
             const isGroup = from.endsWith('@g.us');
 
-            // ===== SAVE ALL MESSAGES =====
             if (m.message && !m.key.fromMe) msgStore[m.key.id] = { msg: m.message, sender, from, time: Date.now() };
 
-            // ===== VIEWONCE SAVE =====
             let viewOnceMsg = m.message?.viewOnceMessage || m.message?.viewOnceMessageV2 || m.message?.viewOnceMessageV2Extension;
             if (viewOnceMsg) msgStore[m.key.id + '_vv'] = m;
 
