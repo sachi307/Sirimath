@@ -1,15 +1,14 @@
 {
-  "name": "sirimath-md",
+  "name": "sirimath-bot",
   "version": "1.0.0",
+  "description": "SIRIMATH WhatsApp Bot",
   "main": "index.js",
-  "engines": {
-    "node": ">=20.0.0"
-  },
   "scripts": {
     "start": "node index.js"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "^6.7.18",
-    "pino": "^8.0.0"
+    "pino": "^9.3.2",
+    "qrcode-terminal": "^0.12.0"
   }
 }
