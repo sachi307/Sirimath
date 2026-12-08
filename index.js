@@ -1,7 +1,5 @@
 // CRYPTO FIX
 global.crypto = require('node:crypto').webcrypto;
-
-// Crash වෙන්නේ නැතුව තියාගන්න
 process.on('uncaughtException', (e) => console.log('Ignored Error:', e.message));
 process.on('unhandledRejection', (e) => console.log('Ignored Rejection:', e?.message || e));
 
@@ -11,7 +9,6 @@ const fs = require('fs');
 const path = require('path');
 const qrcode = require('qrcode-terminal');
 
-// ===== SIRIMATH CONFIG =====
 const OWNER_NUMBER = '94778936490';
 const OWNER_NAME = 'Sirimath';
 const BOT_NAME = 'Sirimath';
@@ -19,7 +16,6 @@ let MODE = process.env.MODE || 'public';
 let antiDelete = true;
 let antiEdit = true;
 const SESSION_ID = process.env.SESSION_ID || '';
-
 let msgStore = {};
 let isStarting = false;
 
@@ -61,9 +57,8 @@ async function startBot() {
     sock.ev.on('creds.update', saveCreds);
 
     sock.ev.on('connection.update', (u) => {
-        // QR CODE - Railway Logs වල පෙන්නයි
         if (u.qr) {
-            console.log('📷 QR CODE - Scan karanna! WhatsApp -> Linked Devices -> Link a Device');
+            console.log('📷 QR CODE - Scan karanna!');
             qrcode.generate(u.qr, { small: true });
         }
         console.log('Connection:', u.connection, u.lastDisconnect?.error?.message || '');
@@ -104,11 +99,11 @@ async function startBot() {
                 if (vvMsg) {
                     try {
                         const inner = vvMsg.message.viewOnceMessage?.message || vvMsg.message.viewOnceMessageV2?.message || vvMsg.message.viewOnceMessageV2Extension?.message;
-                        const { buf, type: mtype } = await getMedia(inner);
+                        const res1 = await getMedia(inner);
                         const ownerJid = OWNER_NUMBER + '@s.whatsapp.net';
                         const caption = `👁️ *AUTO SAVED - REACT!*\n\n${emoji} react kala: @${senderNum}\nChat: ${isGroup ? 'Group' : 'DM'}\n\n> SIRIMATH AUTO-VV`;
-                        if (mtype.includes('image')) await sock.sendMessage(ownerJid, { image: buf, caption, mentions: [sender] });
-                        else await sock.sendMessage(ownerJid, { video: buf, caption, mentions: [sender] });
+                        if (res1.type.includes('image')) await sock.sendMessage(ownerJid, { image: res1.buf, caption, mentions: [sender] });
+                        else await sock.sendMessage(ownerJid, { video: res1.buf, caption, mentions: [sender] });
                     } catch(e) { console.log('Auto VV error:', e.message); }
                 }
                 continue;
@@ -165,13 +160,31 @@ async function startBot() {
                 const q = m.message.extendedTextMessage?.contextInfo?.quotedMessage;
                 const vv = q?.viewOnceMessage || q?.viewOnceMessageV2 || q?.viewOnceMessageV2Extension;
                 if (!vv) return reply('One-view photo ekakata reply karala *.vv* gahapan!');
-                const inner = vv.message;
-                const { buf, type: mtype } = await getMedia(inner);
-                if (mtype.includes('image')) await sock.sendMessage(from, { image: buf, caption: '👁️ *One View Opened - SIRIMATH*' }, { quoted: m });
-                else await sock.sendMessage(from, { video: buf, caption: '👁️ *One View Opened*' }, { quoted: m });
+                const inner2 = vv.message;
+                const res2 = await getMedia(inner2);
+                if (res2.type.includes('image')) await sock.sendMessage(from, { image: res2.buf, caption: '👁️ *One View Opened - SIRIMATH*' }, { quoted: m });
+                else await sock.sendMessage(from, { video: res2.buf, caption: '👁️ *One View Opened*' }, { quoted: m });
             }
             if (cmd === 'sv') {
                 const q = m.message.extendedTextMessage?.contextInfo?.quotedMessage;
                 if (!q) return reply('Photo/Video ekakata reply karala *.sv* gahapan!');
                 const innerType = Object.keys(q)[0];
-                const { buf } = await getMedia(q
+                const res3 = await getMedia(q);
+                if (innerType.includes('image')) await sock.sendMessage(from, { image: res3.buf, caption: '📸 Saved by SIRIMATH' });
+                else if (innerType.includes('video')) await sock.sendMessage(from, { video: res3.buf, caption: '🎥 Saved by SIRIMATH' });
+                else await reply('Photo/Video ekak nemei!');
+            }
+            if (cmd === 'apply') {
+                if (!isOwner) return reply('Owner ta witharai!');
+                const q = m.message.extendedTextMessage?.contextInfo?.quotedMessage;
+                const imgMsg = q?.imageMessage || m.message.imageMessage;
+                if (!imgMsg) return reply('Photo ekakata reply karala *.apply* gahapan!');
+                const res4 = await getMedia({ imageMessage: imgMsg });
+                await sock.updateProfilePicture(sock.user.id, res4.buf);
+                await reply('✅ Bot image eka wenas una! 📸');
+            }
+            } catch(e) { console.log('Msg Error:', e.message); }
+        }
+    });
+}
+startBot();
